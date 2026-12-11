@@ -1,55 +1,95 @@
-import { useState } from 'react';
+// Página de Parceiros: lista, filtra por esporte/termo de busca e permite cadastrar novos parceiros
+import { useEffect, useState } from 'react';
 import '../../stylo_css/stylo.css';
+import { api } from '../../services/api';
+
+interface ParceiroItem {
+    id: string;
+    nome: string;
+    esporte: string;
+    cidade?: string | null;
+    descricao?: string | null;
+}
 
 function Parceiros() {
+    const [parceiros, setParceiros] = useState<ParceiroItem[]>([]);
     const [busca, setBusca] = useState('');
+    const [categoriaSelecionada, setCategoriaSelecionada] = useState('');
+    const [carregando, setCarregando] = useState(false);
+    const [erro, setErro] = useState('');
 
-    const parceiros = [
-        {
-            id: 1,
-            nome: "Arena Bauru",
-            esporte: "Futevôlei",
-            imagem: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=300&q=80"
-        },
-        {
-            id: 2,
-            nome: "Espaço Fit Life",
-            esporte: "Treino funcional",
-            imagem: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=300&q=80"
-        },
-        {
-            id: 3,
-            nome: "Clube da Corrida Bauru",
-            esporte: "Corrida",
-            imagem: "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=300&q=80"
-        },
-        {
-            id: 4,
-            nome: "Beach Tennis Center",
-            esporte: "Beach Tennis",
-            imagem: "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=300&q=80"
-        },
-        {
-            id: 5,
-            nome: "Academia Flex Power",
-            esporte: "Ioga",
-            imagem: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=300&q=80"
-        },
-        {
-            id: 6,
-            nome: "Quadra Urbana Basquete",
-            esporte: "Basquete",
-            imagem: "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=300&q=80"
+    // Estado do formulário expansível de cadastro de parceiro
+    const [mostrarFormulario, setMostrarFormulario] = useState(false);
+    const [novoNome, setNovoNome] = useState('');
+    const [novoEsporte, setNovoEsporte] = useState('');
+    const [novaCidade, setNovaCidade] = useState('');
+    const [salvando, setSalvando] = useState(false);
+
+    // Busca todos os parceiros cadastrados no backend
+    const carregarDados = async () => {
+        setErro('');
+        setCarregando(true);
+        try {
+            const dados = await api.CarregarParceiros();
+            setParceiros(Array.isArray(dados) ? dados : []);
+        } catch (err) {
+            setErro(err instanceof Error ? err.message : 'Erro ao carregar parceiros do banco de dados.');
+        } finally {
+            setCarregando(false);
         }
-    ];
+    };
 
-    const parceirosFiltrados = parceiros.filter((parceiro) =>
-        parceiro.nome.toLowerCase().includes(busca.trim().toLowerCase())
-    );
+    useEffect(() => {
+        carregarDados();
+    }, []);
+
+    const handleCadastrarParceiro = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setErro('');
+
+        if (!novoNome.trim() || !novoEsporte.trim()) {
+            setErro('Informe o nome e o esporte do parceiro.');
+            return;
+        }
+
+        setSalvando(true);
+        try {
+            const criado = await api.CadastrarParceiro({
+                nome: novoNome.trim(),
+                esporte: novoEsporte.trim(),
+                cidade: novaCidade.trim() || undefined,
+            });
+            setParceiros((prev) => [criado, ...prev]);
+            setNovoNome('');
+            setNovoEsporte('');
+            setNovaCidade('');
+            setMostrarFormulario(false);
+        } catch (err) {
+            setErro(err instanceof Error ? err.message : 'Erro ao cadastrar parceiro.');
+        } finally {
+            setSalvando(false);
+        }
+    };
+
+    const categoriasDisponiveis = Array.from(new Set(parceiros.map((p) => p.esporte))).sort();
+
+    const parceirosFiltrados = parceiros.filter((parceiro) => {
+        const matchCategoria =
+            !categoriaSelecionada ||
+            parceiro.esporte.toLowerCase() === categoriaSelecionada.toLowerCase();
+        const termo = busca.trim().toLowerCase();
+        const matchBusca =
+            !termo ||
+            parceiro.nome.toLowerCase().includes(termo) ||
+            parceiro.esporte.toLowerCase().includes(termo) ||
+            (parceiro.cidade || '').toLowerCase().includes(termo);
+        return matchCategoria && matchBusca;
+    });
 
     return (
         <div className="parceiros-master">
-            <div className="pesquisa-container">
+            {/* Barra de Pesquisa e Ação */}
+            <div className="pesquisa-container" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <input
                     type="text"
                     className="input-pesquisa"
@@ -57,37 +97,106 @@ function Parceiros() {
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                 />
+                <button
+                    type="button"
+                    className="btn-filtro"
+                    onClick={() => setMostrarFormulario((prev) => !prev)}
+                >
+                    {mostrarFormulario ? 'Cancelar' : '+ Novo Parceiro'}
+                </button>
             </div>
 
-            <div className="filtros-scroll">
-                <button className="btn-filtro">Beach Tennis</button>
-                <button className="btn-filtro">Corrida</button>
-                <button className="btn-filtro">Futebol</button>
-                <button className="btn-filtro">Futevôlei</button>
-                <button className="btn-filtro">Natação</button>
-                <button className="btn-filtro">Tênis</button>
-                <button className="btn-filtro">Basquete</button>
-                <button className="btn-filtro">Frescobol</button>
-                <button className="btn-filtro">Treino funcional</button>
-                <button className="btn-filtro">Ioga</button>
-            </div>
+            {erro && (
+                <p style={{ color: '#ff6b6b', marginBottom: '12px', fontWeight: 600 }} role="alert">
+                    {erro}
+                </p>
+            )}
 
+            {mostrarFormulario && (
+                <form
+                    onSubmit={handleCadastrarParceiro}
+                    style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        marginBottom: '20px',
+                        padding: '16px',
+                        borderRadius: '12px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                    }}
+                >
+                    <input
+                        type="text"
+                        className="comentario-input"
+                        placeholder="Nome do parceiro"
+                        value={novoNome}
+                        onChange={(e) => setNovoNome(e.target.value)}
+                        required
+                    />
+                    <input
+                        type="text"
+                        className="comentario-input"
+                        placeholder="Modalidade / Esporte"
+                        value={novoEsporte}
+                        onChange={(e) => setNovoEsporte(e.target.value)}
+                        required
+                    />
+                    <input
+                        type="text"
+                        className="comentario-input"
+                        placeholder="Cidade (opcional)"
+                        value={novaCidade}
+                        onChange={(e) => setNovaCidade(e.target.value)}
+                    />
+                    <button type="submit" className="btn-comentar-enviar" disabled={salvando}>
+                        {salvando ? 'Salvando...' : 'Salvar Parceiro'}
+                    </button>
+                </form>
+            )}
+
+            {/* Filtros dinâmicos vindos do banco de dados */}
+            {categoriasDisponiveis.length > 0 && (
+                <div className="filtros-scroll">
+                    <button
+                        type="button"
+                        className="btn-filtro"
+                        onClick={() => setCategoriaSelecionada('')}
+                    >
+                        Todos
+                    </button>
+                    {categoriasDisponiveis.map((categoria) => (
+                        <button
+                            type="button"
+                            key={categoria}
+                            className="btn-filtro"
+                            onClick={() => setCategoriaSelecionada(categoria)}
+                        >
+                            {categoria}
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {/* Grelha de Cartões vindos do MySQL */}
             <div className="grid-parceiros">
-                {parceirosFiltrados.map((parceiro) => (
-                    <div className="cartao-parceiro" key={parceiro.id}>
-                        <div className="parceiro-info">
-                            <h3>{parceiro.nome}</h3>
-                            <p>Parceiro • {parceiro.esporte}</p>
+                {carregando ? (
+                    <p>Carregando parceiros...</p>
+                ) : parceirosFiltrados.length === 0 ? (
+                    <p>Nenhum parceiro cadastrado no banco de dados ainda.</p>
+                ) : (
+                    parceirosFiltrados.map((parceiro) => (
+                        <div className="cartao-parceiro" key={parceiro.id}>
+                            <div className="parceiro-info">
+                                <h3>{parceiro.nome}</h3>
+                                <p>
+                                    Parceiro • {parceiro.esporte}
+                                    {parceiro.cidade ? ` • ${parceiro.cidade}` : ''}
+                                </p>
+                            </div>
+                            <div className="parceiro-avatar"></div>
                         </div>
-                        <div className="parceiro-avatar">
-                            <img
-                                src={parceiro.imagem}
-                                alt={parceiro.nome}
-                                className="parceiro-avatar-img"
-                            />
-                        </div>
-                    </div>
-                ))}
+                    ))
+                )}
             </div>
         </div>
     );
