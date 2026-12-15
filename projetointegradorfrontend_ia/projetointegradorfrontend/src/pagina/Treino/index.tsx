@@ -13,44 +13,34 @@ interface EsporteItem {
 }
 
 const IMAGEM_PADRAO_TREINO =
-    'https://images.tcdn.com.br/img/img_prod/645555/noticia_14467158306875aace9bfd1.jpg';
+    'https://tse2.mm.bing.net/th/id/OIP.yPmgjCxtCiJQz2FcdfeWmQHaEK?r=0&rs=1&pid=ImgDetMain&o=7&rm=3';
+
+const IMAGEM_BASQUETE =
+    'https://media.istockphoto.com/photos/friends-playing-basketball-outdoors-picture-id1410256611?k=20&m=1410256611&s=612x612&w=0&h=Du4Dr2v85Z-WUydM3AZGUHBuFK9WpeNzMJyEXp1Te4g=';
+
+const IMAGEM_MEU_TREINO =
+    'https://img.freepik.com/fotos-gratis/grupo-de-pessoas-felizes-sentada-no-chao-depois-de-treino_23-2147949631.jpg';
+
+const MODALIDADES_PERMITIDAS = ['basquete', 'futebol', 'meu-treino', 'esports'];
 
 const ESPORTES_PADRAO: EsporteItem[] = [
-    {
-        id: 'padrao-futebol',
-        nome: 'Futebol',
-        slug: 'futebol',
-        imagem: 'https://img.magnific.com/fotos-gratis/vista-lateral-amigos-jogando-futebol_23-2150338688.jpg?semt=ais_hybrid&w=740&q=80',
-    },
-    {
-        id: 'padrao-corrida',
-        nome: 'Caminhada/corrida',
-        slug: 'corrida',
-        imagem: 'https://forbes.com.br/wp-content/uploads/2025/09/saude-corrida-caminhada-parque.jpg',
-    },
-    {
-        id: 'padrao-volei',
-        nome: 'Vôlei',
-        slug: 'volei',
-        imagem: 'https://img.magnific.com/fotos-premium/grupo-de-amigos-diversos-jogando-volei-em-um-parque-ensolarado-com-grama-verde-durante-o-fim-de-semana-do-dia-do-trabalho_217690-2248.jpg?semt=ais_hybrid&w=740&q=80',
-    },
-    {
-        id: 'padrao-academia',
-        nome: 'Treino academia',
-        slug: 'academia',
-        imagem: 'https://billboard-com-br.s3.amazonaws.com/wp-content/uploads/2025/03/24100602/V-do-BTS-em-publicacao-nas-redes-sociais-Reproducao_Instagram.jpg',
-    },
     {
         id: 'padrao-basquete',
         nome: 'Basquete',
         slug: 'basquete',
-        imagem: 'https://i.pinimg.com/736x/37/1e/36/371e36793a7a555c9a84c8c5c283cee5.jpg',
+        imagem: IMAGEM_BASQUETE,
     },
     {
-        id: 'padrao-seu-treino',
-        nome: 'Seu treino',
-        slug: 'seu treino',
-        imagem: 'https://asesorias.com/empresas/wp-content/uploads/2020/02/Software-gimnasio.jpg',
+        id: 'padrao-futebol',
+        nome: 'Futebol',
+        slug: 'futebol',
+        imagem: IMAGEM_PADRAO_TREINO,
+    },
+    {
+        id: 'padrao-meu-treino',
+        nome: 'Meu treino',
+        slug: 'meu-treino',
+        imagem: IMAGEM_MEU_TREINO,
     },
 ];
 
@@ -62,6 +52,25 @@ function gerarSlug(nome: string) {
         .replace(/[^a-z0-9\s-]/g, '')
         .trim()
         .replace(/\s+/g, '-');
+}
+
+function resolverSrcImagem(imagem?: string | null, slug?: string): string {
+    if (!imagem || !imagem.trim()) {
+        if (slug === 'basquete') {
+            return IMAGEM_BASQUETE;
+        }
+        if (slug === 'meu-treino') {
+            return IMAGEM_MEU_TREINO;
+        }
+        return IMAGEM_PADRAO_TREINO;
+    }
+
+    const limpo = imagem.trim();
+    if (limpo.startsWith('http://') || limpo.startsWith('https://') || limpo.startsWith('/')) {
+        return limpo;
+    }
+
+    return `/images/${limpo}`;
 }
 
 function Treino() {
@@ -108,11 +117,19 @@ function Treino() {
             ]);
 
             if (Array.isArray(listaEsportes) && listaEsportes.length > 0) {
-                const normalizados: EsporteItem[] = listaEsportes.map((item: any) => ({
-                    ...item,
-                    slug: item.slug || gerarSlug(item.nome || 'treino'),
-                }));
-                setEsportes(normalizados);
+                const normalizados: EsporteItem[] = listaEsportes
+                    .map((item: any) => {
+                        const slugGerado = item.slug || gerarSlug(item.nome || 'treino');
+                        const ehMeuTreino = slugGerado === 'esports' || slugGerado === 'meu-treino';
+                        return {
+                            ...item,
+                            nome: ehMeuTreino ? 'Meu treino' : item.nome,
+                            slug: ehMeuTreino ? 'meu-treino' : slugGerado,
+                        };
+                    })
+                    .filter((item) => MODALIDADES_PERMITIDAS.includes(gerarSlug(item.nome || item.slug)));
+
+                setEsportes(normalizados.length > 0 ? normalizados : ESPORTES_PADRAO);
             } else {
                 setEsportes(ESPORTES_PADRAO);
             }
@@ -302,7 +319,7 @@ function Treino() {
                     <input
                         type="text"
                         className="comentario-input"
-                        placeholder="Nome do esporte (ex: Corrida)"
+                        placeholder="Nome do esporte (ex: Basquete)"
                         value={novoEsporteNome}
                         onChange={(e) => setNovoEsporteNome(e.target.value)}
                         required
@@ -368,9 +385,19 @@ function Treino() {
                                 >
                                     <div className="treino-imagem-container">
                                         <img
-                                            src={esporte.imagem || IMAGEM_PADRAO_TREINO}
+                                            src={resolverSrcImagem(esporte.imagem, esporte.slug)}
                                             alt={`Imagem do ${esporte.nome}`}
                                             className="treino-imagem"
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                if (esporte.slug === 'basquete') {
+                                                    e.currentTarget.src = IMAGEM_BASQUETE;
+                                                } else if (esporte.slug === 'meu-treino') {
+                                                    e.currentTarget.src = IMAGEM_MEU_TREINO;
+                                                } else {
+                                                    e.currentTarget.src = IMAGEM_PADRAO_TREINO;
+                                                }
+                                            }}
                                         />
                                     </div>
 
